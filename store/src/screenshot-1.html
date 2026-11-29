@@ -36,6 +36,10 @@
       input.value = 'എനിക്ക് മലയാളം അറിയാം.\nനിങ്ങൾക്ക് സുഖമാണോ?\nനാളെ നമുക്ക് കടപ്പുറത്ത് പോകാം.';
       input.dispatchEvent(new Event('input'));
       input.blur();
+      // The always-convert row shows only on a real site, so fill it in as if open on one.
+      doc.getElementById('auto-host').textContent = 'news.example';
+      doc.getElementById('auto').checked = true;
+      doc.getElementById('auto-row').hidden = false;
       frame.style.height = `${doc.body.offsetHeight}px`;
     };
   </script>
