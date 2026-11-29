@@ -63,9 +63,9 @@ function ocrUnavailable(dir) {
   return null;
 }
 
-async function renderPage(file, pageNo, dir) {
+async function renderPage(file, pageNo, dir, dpi = 300) {
   const img = path.join(dir, `p${pageNo}`);
-  await run('pdftoppm', ['-f', String(pageNo), '-l', String(pageNo), '-r', '300', '-gray', '-singlefile', '-png', file, img]);
+  await run('pdftoppm', ['-f', String(pageNo), '-l', String(pageNo), '-r', String(dpi), '-gray', '-singlefile', '-png', file, img]);
   return `${img}.png`;
 }
 
@@ -77,11 +77,12 @@ async function pool(items, limit, fn) {
 }
 
 // OCR the given 1-based page numbers. Uses native Tesseract when installed (faster),
-// otherwise tesseract.js (WebAssembly). Returns { pageNo: text }.
-async function ocrPages(file, pageNos, dir, onProgress) {
+// otherwise tesseract.js (WebAssembly). Returns { pageNo: text }, and hands each page to
+// onPage as soon as it is read. Page images, at dpi, go in a temporary folder under tmpRoot.
+async function ocrPages(file, pageNos, dir, onProgress, { onPage, tmpRoot = os.tmpdir(), dpi } = {}) {
   const langs = ['mal', 'eng'].filter((l) => fs.existsSync(path.join(dir, `${l}.traineddata`)));
   const workers = Math.max(1, Math.min(8, os.cpus().length - 2, pageNos.length));
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tamal-ocr-'));
+  const tmp = fs.mkdtempSync(path.join(tmpRoot, 'tamal-ocr-'));
   const out = {};
   let done = 0;
   let scheduler = null;
@@ -102,9 +103,10 @@ async function ocrPages(file, pageNos, dir, onProgress) {
       recognize = async (img) => (await scheduler.addJob('recognize', img)).data.text;
     }
     await pool(pageNos, workers, async (pageNo) => {
-      const img = await renderPage(file, pageNo, tmp);
+      const img = await renderPage(file, pageNo, tmp, dpi);
       out[pageNo] = await recognize(img);
       fs.rmSync(img, { force: true });
+      onPage?.(pageNo, out[pageNo]);
       onProgress?.(++done, pageNos.length);
     });
     return out;
@@ -200,9 +202,9 @@ function printPdf(html, out) {
   });
 }
 
-// ocr: 'auto' reads scanned and scrambled pages from the page image, 'force' reads every
-// page that way, 'off' never does.
-async function convertFile(input, output, { ocr = 'auto', tessdata = TESSDATA, first = 1, last, onProgress } = {}) {
+// Read a PDF's pages as Malayalam text. ocr: 'auto' reads scanned and scrambled pages from
+// the page image, 'force' reads every page that way, 'off' never does.
+async function readPages(input, { ocr = 'auto', tessdata = TESSDATA, first = 1, last, onProgress } = {}) {
   const pages = extractPages(input, first, last);
   const wanted = ocr === 'off' ? [] : pages.map((p, i) => (ocr === 'force' || pageNeedsOcr(p) ? i : -1)).filter((i) => i >= 0);
   const noOcr = wanted.length ? ocrUnavailable(tessdata) : null;
@@ -212,14 +214,25 @@ async function convertFile(input, output, { ocr = 'auto', tessdata = TESSDATA, f
     const texts = await ocrPages(input, toOcr.map((i) => first + i), tessdata, onProgress);
     for (const i of toOcr) pages[i] = texts[first + i];
   }
-  if (!pages.some((p) => p.match(MALAYALAM))) {
-    return { input, skipped: noOcr ? `no Malayalam text in the PDF, and can't OCR: ${noOcr}` : 'no Malayalam text found' };
-  }
+  const garbled = toOcr.length ? 0 : pages.filter((p) => pageNeedsOcr(p)).length;
+  const skipped = pages.some((p) => p.match(MALAYALAM)) ? null
+    : noOcr ? `no Malayalam text in the PDF, and can't OCR: ${noOcr}` : 'no Malayalam text found';
+  return { pages, ocrPages: toOcr.length, garbled, noOcr, skipped };
+}
 
+// Pages as clean Malayalam text: running headers and footers dropped, each paragraph on
+// one line, paragraphs separated by a blank line.
+function cleanPages(pages) {
+  return stripRunningLines(pages).map((text) => paragraphs(text).map((p) => p.join('\n')).join('\n\n'));
+}
+
+async function convertFile(input, output, options = {}) {
+  const { first = 1 } = options;
+  const { pages, ocrPages: ocrCount, garbled, noOcr, skipped } = await readPages(input, options);
+  if (skipped) return { input, skipped };
   const title = `${path.basename(input, path.extname(input))} (Malayalam in Tamil script)`;
   await printPdf(toHtml(title, pages, first), output);
-  const garbled = toOcr.length ? 0 : pages.filter((p) => pageNeedsOcr(p)).length;
-  return { input, output, pages: pages.length, ocrPages: toOcr.length, garbled, noOcr };
+  return { input, output, pages: pages.length, ocrPages: ocrCount, garbled, noOcr };
 }
 
 // Accepts a single PDF or a directory of PDFs (non-recursive). Output goes to outDir,
@@ -244,4 +257,4 @@ async function convertPath(target, { outDir, ...options } = {}) {
   return results;
 }
 
-module.exports = { convertPath, convertFile, pageNeedsOcr, paragraphs, stripRunningLines };
+module.exports = { convertPath, convertFile, readPages, cleanPages, extractPages, ocrPages, ocrUnavailable, TESSDATA, pageNeedsOcr, paragraphs, stripRunningLines };

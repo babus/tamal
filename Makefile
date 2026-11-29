@@ -1,6 +1,6 @@
 VERSION := $(shell node -p "require('./extension/manifest.json').version")
 
-.PHONY: test zip store site tessdata clean
+.PHONY: test zip store site tessdata library clean
 
 test:
 	node test.js
@@ -29,6 +29,10 @@ site:
 tessdata:
 	@mkdir -p tessdata
 	cd tessdata && for l in mal eng; do [ -f $$l.traineddata ] || curl -fLO https://github.com/tesseract-ocr/tessdata_fast/raw/main/$$l.traineddata; done
+
+# Private reading library: PDFs in ../voicelab/data/text.noindex as albums at http://127.0.0.1:8787
+library:
+	node cli.js library
 
 clean:
 	rm -rf dist

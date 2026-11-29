@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Tamal Library</title>
+<style>
+  :root {
+    --bg: #f7f3ec; --panel: #fff; --ink: #1d1c1a; --muted: #6b6860; --line: #e6dfd2;
+    --accent: #b4482c; --accent-ink: #fff; --accent-soft: #f5e4dc; --warn: #9a6a12;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171614; --panel: #22211e; --ink: #ecebe6; --muted: #9a978e; --line: #34322e;
+      --accent: #e0785a; --accent-ink: #1d1c1a; --accent-soft: #3a2721; --warn: #e3b25a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .ml { font-family: "Malayalam Sangam MN", "Noto Sans Malayalam", "Kartika", system-ui, sans-serif; }
+  .ta { font-family: "Tamil Sangam MN", "Noto Sans Tamil", "Latha", system-ui, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  [hidden] { display: none !important; }
+
+  header.top { display: flex; align-items: baseline; gap: 12px; padding: 22px 0 6px; }
+  header.top h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+  header.top .where { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+  /* Albums */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; padding: 18px 0 40px; }
+  .album { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; text-align: left; }
+  .album:disabled { cursor: default; }
+  .cover { position: relative; aspect-ratio: 1; display: flex; align-items: flex-end; padding: 16px; border-radius: 14px; overflow: hidden;
+    background: var(--c); color: #fff; font-size: 21px; line-height: 1.35; box-shadow: 0 10px 28px rgba(60, 40, 20, .14);
+    transition: transform .15s ease, box-shadow .15s ease; }
+  .cover span { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+  .album:not(:disabled):hover .cover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(60, 40, 20, .2); }
+  .album:focus-visible { outline: none; }
+  .album:focus-visible .cover { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .album.pending .cover { filter: saturate(.35); opacity: .75; }
+  .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .85); transition: width .4s; }
+  .album .meta { font-size: 13px; color: var(--muted); }
+  .album .meta b { display: block; color: var(--ink); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .album .meta .err { color: var(--accent); }
+  .album .meta .warn { color: var(--warn); }
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); border: 2px dashed var(--line); border-radius: 18px; margin: 18px 0; }
+  .empty code { color: var(--ink); overflow-wrap: anywhere; }
+
+  /* Reader */
+  .toolbar { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); }
+  .toolbar .wrap { display: flex; align-items: center; gap: 8px; min-height: 56px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+  .toolbar h2 { flex: 1 1 160px; margin: 0; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); }
+  .btn:hover { border-color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .seg button { padding: 5px 11px; border: 0; background: none; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .pageno { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); }
+  .pageno input { width: 4.2em; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: right; }
+
+  .book { max-width: 760px; margin: 0 auto; padding: 24px 16px 30vh; }
+  .page { position: relative; padding: 4px 0 18px 44px; border-bottom: 1px dashed var(--line); margin-bottom: 18px; scroll-margin-top: 72px; }
+  .page:last-child { border-bottom: 0; }
+  .page .n { position: absolute; left: 0; top: 10px; width: 32px; text-align: right; font-size: 12px; color: var(--muted); }
+  .page p { margin: 0 0 .8em; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--size, 20px); line-height: 1.8; }
+  .page p.ml { color: var(--muted); font-size: calc(var(--size, 20px) * .85); }
+  .both .page p.ta + p.ml { margin-top: -.5em; }
+  .page .blank { color: var(--muted); font-style: italic; font-size: 14px; }
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .cover { font-size: 17px; padding: 12px; }
+    .page { padding-left: 30px; }
+    .page .n { width: 22px; }
+  }
+</style>
+</head>
+<body>
+  <div id="library">
+    <div class="wrap">
+      <header class="top"><h1>Tamal Library</h1><span class="where" id="where"></span></header>
+      <div id="empty" class="empty" hidden></div>
+      <div id="grid" class="grid"></div>
+    </div>
+  </div>
+
+  <div id="reader" hidden>
+    <div class="toolbar">
+      <div class="wrap">
+        <button class="btn" id="back" title="All albums">← Albums</button>
+        <h2 id="title" class="ta" lang="ta"></h2>
+        <div class="seg" role="group" aria-label="Script">
+          <button data-script="ta" lang="ta" class="ta">தமிழ்</button>
+          <button data-script="ml" lang="ml" class="ml">മലയാളം</button>
+          <button data-script="both">Both</button>
+        </div>
+        <div class="seg" role="group" aria-label="Text size">
+          <button id="smaller" title="Smaller text">A−</button>
+          <button id="bigger" title="Bigger text">A+</button>
+        </div>
+        <label class="pageno">Page <input id="pageInput" type="number" min="1" inputmode="numeric"> <span id="pageCount"></span></label>
+      </div>
+    </div>
+    <div id="book" class="book"></div>
+  </div>
+
+  <script src="tamal.js"></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      // Per-viewer settings only; the books themselves are never stored in the browser.
+      const store = {
+        get(k, d) { try { const v = localStorage.getItem(`tamal.${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
+        set(k, v) { try { localStorage.setItem(`tamal.${k}`, JSON.stringify(v)); } catch {} },
+      };
+      let script = store.get('script', 'ta');
+      let size = store.get('size', 20);
+      let albums = [];
+      let current = null; // the open album
+      let pollTimer = null;
+
+      const COLORS = ['#b4482c', '#2f6f6a', '#5a4a8a', '#8a5a2b', '#3d6a3a', '#9a3d5a', '#2d5a8a', '#6a5a3a'];
+      const colorOf = (id) => COLORS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+      const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+      function status(a) {
+        if (a.status === 'ready') {
+          const notes = [`${a.pages} page${a.pages === 1 ? '' : 's'}`];
+          if (a.ocrPages) notes.push(a.ocrPages === a.pages ? 'read by OCR' : `${a.ocrPages} by OCR`);
+          const s = el('span', { textContent: notes.join(' · ') });
+          if (!a.garbled) return s;
+          return el('span', {}, s, el('span', { className: 'warn', textContent: ` · ${a.garbled} scrambled` }));
+        }
+        if (a.status === 'converting') return el('span', { textContent: a.pages ? `${a.read} of ${a.pages} pages read${a.read ? ' · open to read' : ''}` : 'Reading…' });
+        if (a.status === 'error') return el('span', { className: 'err', textContent: a.error });
+        return el('span', { textContent: a.status === 'queued' ? 'Waiting to be read' : 'Still copying in…' });
+      }
+
+      function renderLibrary() {
+        const grid = $('grid');
+        grid.replaceChildren(...albums.map((a) => {
+          const ready = a.status === 'ready' || (a.status === 'converting' && a.read > 0);
+          const cover = el('div', { className: 'cover ta', lang: 'ta' }, el('span', { textContent: a.title }));
+          cover.style.setProperty('--c', colorOf(a.id));
+          if (a.status === 'converting' && a.pages) cover.append(Object.assign(el('div', { className: 'bar' }), { style: `width:${100 * a.read / a.pages}%` }));
+          const btn = el('button', { className: `album${a.status === 'ready' ? '' : ' pending'}`, disabled: !ready, title: a.id },
+            cover, el('div', { className: 'meta' }, el('b', { className: 'ta', lang: 'ta', textContent: a.title }), status(a)));
+          btn.addEventListener('click', () => { location.hash = `#/album/${encodeURIComponent(a.id)}`; });
+          return btn;
+        }));
+        $('empty').hidden = albums.length > 0;
+      }
+
+      async function loadAlbums() {
+        clearTimeout(pollTimer);
+        try {
+          const res = await fetch('api/albums');
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          albums = body.albums;
+          $('where').textContent = body.dir;
+          $('empty').replaceChildren('No albums yet. Drop Malayalam PDFs into ', el('code', { textContent: body.dir }), ' and each one shows up here.');
+          renderLibrary();
+        } catch (e) {
+          $('empty').hidden = false;
+          $('empty').textContent = `Can't reach the library: ${e.message}. Is tamal library still running?`;
+        }
+        // Keep watching for new PDFs and conversion progress while the album list is open.
+        if (!$('library').hidden) pollTimer = setTimeout(loadAlbums, albums.some((a) => a.status !== 'ready' && a.status !== 'error') ? 1500 : 5000);
+      }
+
+      function paragraphs(text) {
+        return text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      }
+
+      function renderBook() {
+        const book = $('book');
+        book.className = `book ${script === 'both' ? 'both' : ''}`;
+        book.style.setProperty('--size', `${size}px`);
+        book.replaceChildren(...current.pages.map((text, i) => {
+          const section = el('section', { className: 'page', id: `p${i + 1}` }, el('div', { className: 'n', textContent: i + 1 }));
+          if (text === null) {
+            section.classList.add('unread');
+            section.append(el('p', { className: 'blank', textContent: 'Not read yet; this page shows up when OCR reaches it.' }));
+            return section;
+          }
+          const paras = paragraphs(text);
+          if (!paras.length) section.append(el('p', { className: 'blank', textContent: 'No text on this page' }));
+          for (const p of paras) {
+            if (script !== 'ml') section.append(el('p', { className: 'ta', lang: 'ta', textContent: Tamal.convert(p) }));
+            if (script !== 'ta') section.append(el('p', { className: 'ml', lang: 'ml', textContent: p }));
+          }
+          return section;
+        }));
+        document.querySelectorAll('[data-script]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.script === script));
+      }
+
+      // The page at the top of the window, remembered per album so reading resumes there.
+      function topPage() {
+        const pages = $('book').children;
+        let n = 1;
+        for (let i = 0; i < pages.length; i++) { if (pages[i].getBoundingClientRect().top < 90) n = i + 1; else break; }
+        return n;
+      }
+      function goTo(n) {
+        const page = $(`p${n}`);
+        if (page) page.scrollIntoView();
+        $('pageInput').value = n;
+      }
+      let scrollTimer = null;
+      addEventListener('scroll', () => {
+        if (!current) return;
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const n = topPage();
+          $('pageInput').value = n;
+          store.set(`page.${current.id}`, n);
+        }, 150);
+      }, { passive: true });
+
+      // While a book is still being read, fetch it again now and then and add the new pages
+      // without moving the reader.
+      let refreshTimer = null;
+      async function refreshAlbum() {
+        clearTimeout(refreshTimer);
+        if (!current || current.complete) return;
+        try {
+          const res = await fetch(`api/albums/${encodeURIComponent(current.id)}`);
+          const album = await res.json();
+          if (res.ok && current && album.id === current.id) {
+            const was = current.pages.filter((p) => p !== null).length;
+            const now = album.pages.filter((p) => p !== null).length;
+            if (now !== was || album.complete) {
+              const n = topPage();
+              current = album;
+              renderBook();
+              goTo(n);
+            }
+          }
+        } catch {}
+        if (current && !current.complete) refreshTimer = setTimeout(refreshAlbum, 8000);
+      }
+
+      async function openAlbum(id) {
+        clearTimeout(pollTimer);
+        try {
+          const res = await fetch(`api/albums/${encodeURIComponent(id)}`);
+          const album = await res.json();
+          if (!res.ok) throw new Error(album.error);
+          current = album;
+        } catch { location.hash = ''; return; }
+        refreshTimer = setTimeout(refreshAlbum, 8000);
+        $('library').hidden = true;
+        $('reader').hidden = false;
+        $('title').textContent = current.title;
+        document.title = `${current.title} – Tamal Library`;
+        $('pageInput').max = current.pages.length;
+        $('pageCount').textContent = `of ${current.pages.length}`;
+        renderBook();
+        goTo(Math.min(store.get(`page.${current.id}`, 1), current.pages.length));
+      }
+
+      function route() {
+        const m = location.hash.match(/^#\/album\/(.+)$/);
+        if (m) return openAlbum(decodeURIComponent(m[1]));
+        current = null;
+        clearTimeout(refreshTimer);
+        $('reader').hidden = true;
+        $('library').hidden = false;
+        document.title = 'Tamal Library';
+        loadAlbums();
+      }
+
+      $('back').addEventListener('click', () => { location.hash = ''; });
+      document.querySelectorAll('[data-script]').forEach((b) => b.addEventListener('click', () => {
+        const n = topPage();
+        script = b.dataset.script;
+        store.set('script', script);
+        renderBook();
+        goTo(n);
+      }));
+      const resize = (d) => {
+        const n = topPage();
+        size = Math.max(14, Math.min(34, size + d));
+        store.set('size', size);
+        $('book').style.setProperty('--size', `${size}px`);
+        goTo(n);
+      };
+      $('smaller').addEventListener('click', () => resize(-2));
+      $('bigger').addEventListener('click', () => resize(2));
+      $('pageInput').addEventListener('change', (e) => goTo(Math.max(1, Math.min(current.pages.length, Number(e.target.value) || 1))));
+      addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) location.hash = ''; });
+      addEventListener('hashchange', route);
+
+      route();
+    })();
+  </script>
+</body>
+</html>

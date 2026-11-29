@@ -1,7 +1,11 @@
 // Run with `npm test`. Each case is Malayalam → expected Tamil-script output.
 const assert = require('assert');
 const { convert } = require('./extension/tamal');
-const { pageNeedsOcr, paragraphs, stripRunningLines } = require('./pdf');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pageNeedsOcr, paragraphs, stripRunningLines, cleanPages } = require('./pdf');
+const { Library } = require('./library');
 
 const CASES = [
   ['എന്റെ പേര് ബാബു', 'என்டெ பேரு பாபு'], // ന്റ → ன்ட, word-final ് → ு
@@ -43,7 +47,28 @@ const PDF_CASES = [
   ['short lines stay as they are', () => paragraphs('ഒന്ന്\nരണ്ട്'), [['ഒന്ന്', 'രണ്ട്']]],
   ['running headers and footers are dropped',
     () => stripRunningLines(['ഒന്ന്', 'രണ്ട്', 'മൂന്ന്', 'നാല്'].map((w, i) => `My Book | Author\n${w}\n${long}\n${w}\nPage ${i + 1}`)).map((p) => p.split('\n').length), [3, 3, 3, 3]],
+  ['clean pages: a paragraph per block, lines kept', () => cleanPages([`${long}\n${long}\nപോയി\n\nവന്നു`]), [`${long} ${long} പോയി\n\nവന്നു`]],
+  ['library: a PDF with fresh text is a ready album, in Tamil, with its pages', libraryCase, [1, 'கத', 'ready', ['ഒന്ന്', 'രണ്ട്'], null, '700']],
 ];
+
+// A library folder with one PDF whose text was already written (so nothing needs poppler).
+function libraryCase() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tamal-test-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'കഥ.pdf'), '%PDF-1.4');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'not a PDF');
+    const lib = new Library(dir);
+    fs.mkdirSync(lib.out);
+    const stat = fs.statSync(path.join(dir, 'കഥ.pdf'));
+    const f = lib.files('കഥ');
+    fs.writeFileSync(f.ml, 'ഒന്ന്\n\fരണ്ട്\n');
+    fs.writeFileSync(f.meta, JSON.stringify({ size: stat.size, mtimeMs: stat.mtimeMs, pages: 2, ocrPages: 0, garbled: 0 }));
+    const [album] = lib.scan();
+    return [lib.scan().length, album.title, album.status, lib.album('കഥ').pages, lib.album('../കഥ'), (fs.statSync(lib.out).mode & 0o777).toString(8)];
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 let failed = 0;
 for (const [ml, ta] of CASES) {
