@@ -69,6 +69,22 @@ Tesseract OCR instead, so expect a few misread words on those. `--ocr off` skips
 Needs [poppler](https://poppler.freedesktop.org/) (`brew install poppler`) and Chrome,
 Chromium or Brave, which prints the PDF.
 
+## Library: read a folder of PDFs as albums
+
+```sh
+make library                        # or: tamal library [dir] [--port 8787]
+```
+
+Drop Malayalam PDFs into the library folder (by default `../voicelab/data/text.noindex/`) and
+open the link it prints, http://127.0.0.1:8787. Each PDF becomes an album; open one to read it
+in Tamil script, in Malayalam, or both, with the page you stopped at remembered. PDFs added while it
+runs are picked up within seconds. Scanned and scrambled pages go through OCR, as with `tamal pdf`.
+
+The text goes into the folder's `.tamal/` directory: `<name>.ml.txt` (Malayalam) and
+`<name>.tamil.txt`, one page per form feed. voicelab doesn't list it as a batch, because folder
+names starting with a dot aren't valid there. Files are owner-only, and the reader listens on
+127.0.0.1 only. It never opens a browser. `--convert-only` writes the text and exits.
+
 ## How the conversion works
 
 Most letters map one to one, because the Malayalam and Tamil Unicode blocks share a layout.
