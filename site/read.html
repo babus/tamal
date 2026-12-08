@@ -77,7 +77,8 @@
   #start .go { height: 54px; border-radius: 14px; background: var(--accent); color: #1d1c1a; font-weight: 700; font-size: 18px; }
   #start .err { color: #ffb4a0; }
   #install { font-size: 14px; }
-  #install[hidden] { display: none; }
+  #install[hidden], .install-btn[hidden] { display: none; }
+  #install-start { height: 48px; border-radius: 14px; border: 1px solid var(--line); color: var(--ink); font-size: 16px; }
 
   @media (orientation: landscape) {
     #app { flex-direction: row; }
@@ -97,6 +98,7 @@
     <div id="hint">Fit the Malayalam text inside the box</div>
     <div id="topbar">
       <a href="./"><img src="icon.png" alt="">Tamal</a>
+      <button id="install-top" class="round install-btn" hidden>Install</button>
       <button id="lines" class="round" aria-pressed="true" title="Show Tamil over the picture">Overlay</button>
       <button id="torch" class="round" aria-pressed="false" hidden>Light</button>
     </div>
@@ -121,6 +123,7 @@
     <p id="first">The first start downloads the Malayalam reader, about 10 MB. After that it works offline.</p>
     <p id="error" class="err" hidden></p>
     <button id="go" class="go">Start camera</button>
+    <button id="install-start" class="install-btn" hidden>Install Tamal as an app</button>
     <p id="install" hidden>To keep Tamal on your home screen: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>
   </div>
 </div>
@@ -410,6 +413,24 @@
 
   // Returning users go straight to the camera; iOS asks for permission again if it needs to.
   if (store.get('started', false)) $('go').click();
+
+  // Chrome and Edge (Android and desktop) offer installation through this event; Safari never fires it,
+  // so iPhone users get the Share → Add to Home Screen tip instead.
+  let installPrompt = null;
+  const installButtons = [$('install-start'), $('install-top')];
+  const showInstall = (on) => installButtons.forEach((b) => { b.hidden = !on; });
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    showInstall(true);
+  });
+  addEventListener('appinstalled', () => { installPrompt = null; showInstall(false); });
+  installButtons.forEach((b) => b.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') { installPrompt = null; showInstall(false); }
+  }));
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
