@@ -7,6 +7,9 @@
 <meta name="description" content="Paste Malayalam and read it in Tamil letters. Free, works offline in your browser, nothing is sent anywhere. மலையாளத்தைத் தமிழ் எழுத்துகளில் படியுங்கள்.">
 <link rel="canonical" href="https://babu.work/tamal/">
 <link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Tamal">
 <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
@@ -113,7 +116,7 @@
   <div class="wrap">
     <header>
       <a class="brand" href="./"><img src="icon.png" alt="">Tamal</a>
-      <nav><a href="https://github.com/babus/tamal">Source on GitHub</a></nav>
+      <nav><a href="read.html">Camera</a> · <a href="https://github.com/babus/tamal">Source on GitHub</a></nav>
     </header>
 
     <div class="hero">
@@ -149,6 +152,12 @@
     </div>
 
     <section class="more">
+      <div>
+        <h2>Read with your camera</h2>
+        <p>On a phone, <a href="read.html">open the camera reader</a> and point it at a sign, a page or a screen: the Malayalam
+          shows in Tamil letters as you go. The reading happens on the phone; no picture is uploaded. On iPhone, tap
+          <b>Share → Add to Home Screen</b> to keep it as an app that also works offline.</p>
+      </div>
       <div>
         <h2>Chrome extension</h2>
         <p>Convert a whole Malayalam web page, or right-click any selection to see it in Tamil script, without copying anything.
@@ -204,6 +213,7 @@
         catch { status.textContent = 'Paste was blocked. Long-press or use Ctrl+V / ⌘V in the Malayalam box.'; }
       });
     })();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   </script>
 </body>
 </html>

@@ -26,7 +26,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: make test site
+      - run: npm ci
+      - run: make test site   # site downloads the Malayalam OCR model (make tessdata)
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

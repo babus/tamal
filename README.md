@@ -41,6 +41,19 @@ shows no warning).
 https://babu.work/tamal/ by `.github/workflows/pages.yml` on every push to `main`.
 `make site` assembles it into `dist/site/` with the same `tamal.js` the extension uses.
 
+## Camera reader (phone app)
+
+`site/read.html`, at https://babu.work/tamal/read.html, reads Malayalam through the phone camera and shows it
+in Tamil letters live: under the picture, and over each line in the picture. Fit the text in the box; tap
+**Hold** (or the picture) to freeze a frame and read it at leisure.
+
+On iPhone, open it in Safari, then **Share → Add to Home Screen**: it installs as an app (a PWA) that opens
+full screen and works offline. OCR is Tesseract (tesseract.js) with the Malayalam model, served from the same
+site and run on the phone; no picture leaves it. The first start downloads about 10 MB.
+
+The camera needs https, so try it on a phone through GitHub Pages. On the Mac, `make serve-site` serves it at
+http://127.0.0.1:8788/read.html (`localhost` counts as secure, so the Mac's camera works there).
+
 ## CLI
 
 ```sh
