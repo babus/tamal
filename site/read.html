@@ -142,10 +142,13 @@
 
   const MALAYALAM = /[ഀ-ൿ]/;
   const MIN_CONFIDENCE = 55;     // lines Tesseract is less sure of are dropped as noise
+  const MOVING = 14;             // mean grey-level change between ticks that means the camera is moving
+  const SAME_PICTURE = 8;        // below this change since the last read, the picture is the same: skip it
   const MAX_WIDTH = 1400;        // OCR input width in pixels: wider is slower without reading better
 
   let stream = null, worker = null, ready = null;
   let frozen = false, busy = false, lastThumb = null, lastText = '', lastLines = [];
+  let readThumb = null, misses = 0, empty = false;   // the picture last read, and failed reads of the current picture
   let showBoth = store.get('both', false), showOverlay = store.get('overlay', true), size = store.get('size', 22);
 
   // ---- Start screen ------------------------------------------------------------------
@@ -262,19 +265,23 @@
     };
   }
 
-  // A tiny grey copy of the window, to tell whether the camera is moving.
+  // A tiny grey copy of the window, to tell whether the camera is moving and whether the picture has
+  // changed since it was last read. Comparing these is cheap; reading the text is not.
   const thumbCanvas = document.createElement('canvas');
   thumbCanvas.width = 48; thumbCanvas.height = 24;
   const thumbCtx = thumbCanvas.getContext('2d', { willReadFrequently: true });
-  function motion(r) {
+  function thumb(r) {
     thumbCtx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, 48, 24);
     const d = thumbCtx.getImageData(0, 0, 48, 24).data;
     const g = new Uint8Array(48 * 24);
     for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+    return g;
+  }
+  function difference(a, b) {
+    if (!a || !b) return Infinity;
     let diff = 0;
-    if (lastThumb) for (let i = 0; i < g.length; i++) diff += Math.abs(g[i] - lastThumb[i]);
-    lastThumb = g;
-    return diff / g.length;
+    for (let i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i]);
+    return diff / a.length;
   }
 
   const crop = document.createElement('canvas');
@@ -310,8 +317,16 @@
   async function readOnce() {
     if (!video.videoWidth || frozen) return;
     const r = windowInVideo();
-    const moved = motion(r);
-    if (moved > 14) { hint.textContent = 'Hold steady…'; overlay.hidden = true; return; }
+    const now = thumb(r);
+    const moved = lastThumb ? difference(now, lastThumb) : 0;
+    lastThumb = now;
+    if (moved > MOVING) { hint.textContent = 'Hold steady…'; overlay.hidden = true; return; }
+    // Same picture as the last read: keep the result on screen and don't read it again.
+    if (difference(now, readThumb) < SAME_PICTURE) {
+      hint.textContent = empty ? 'No Malayalam found here' : 'Point at new text to read more';
+      if (!empty) drawOverlay();
+      return;
+    }
     hint.textContent = 'Fit the Malayalam text inside the box';
     const k = grab(r);
     app.classList.add('busy');
@@ -319,7 +334,15 @@
     app.classList.remove('busy');
     if (frozen) return;
     const lines = linesFrom(data);
-    if (!lines.length) { overlay.hidden = true; return; }
+    if (!lines.length) {
+      overlay.hidden = true;
+      // Try a picture a few times (the camera may still be focusing) before giving up on it.
+      if (++misses >= 3) { readThumb = now; misses = 0; empty = true; }
+      return;
+    }
+    readThumb = now;
+    misses = 0;
+    empty = false;
     lastLines = lines.map((l) => ({ ...l, k, css: r.css, sw: r.sw }));
     render();
   }
@@ -387,6 +410,7 @@
       still.getContext('2d').drawImage(video, 0, 0);
     } else {
       lastThumb = null;
+      readThumb = null;
       (stream ? Promise.resolve() : startCamera()).then(loop).catch((e) => fail(cameraError(e)));
     }
   }
